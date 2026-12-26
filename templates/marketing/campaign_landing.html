@@ -1,0 +1,255 @@
+{% load static %}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Chiến dịch Flash Sale &amp; Voucher Chăm sóc Sức khỏe | F1 Online Pharmacy</title>
+    <meta name="description" content="Săn ưu đãi Flash Sale khung giờ vàng và mã giảm giá Voucher cho thực phẩm chức năng, OTC và thiết bị y tế tại F1 Online Pharmacy.">
+    <meta property="og:title" content="Flash Sale & Voucher | F1 Online Pharmacy">
+    <meta property="og:description" content="Trang đích chiến dịch tiếp thị số tích hợp UTM Tracking, Flash Sale đếm ngược và kiểm tra mã Voucher tự động.">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .hero-campaign {
+            background: linear-gradient(135deg, #0f4c81 0%, #0ea5a4 100%);
+            color: #fff;
+            border-radius: 18px;
+        }
+        .flash-card {
+            border: 2px solid #f59e0b;
+            border-radius: 14px;
+            background: #fffbeb;
+        }
+        .voucher-card {
+            border: 1px dashed #0f4c81;
+            border-radius: 14px;
+            background: #fff;
+        }
+        .countdown-badge {
+            font-family: Consolas, monospace;
+            font-weight: 700;
+            background: #dc2626;
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="/">F1 Online Pharmacy</a>
+            <div class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'marketing:article_list' %}">Cẩm nang SEO</a>
+                <a class="btn btn-sm btn-primary" href="{% url 'analytics:dashboard' %}">Analytics Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        <!-- Hero Banner -->
+        <section class="hero-campaign p-4 p-md-5 mb-4 shadow-sm">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <span class="badge bg-warning text-dark mb-2">CHIẾN DỊCH TIẾP THỊ SỐ · UTM LANDING PAGE</span>
+                    <h1 class="h2 fw-bold mb-2">Tuần Lễ Sức Khỏe — Flash Sale &amp; Voucher Lên Đến 25%</h1>
+                    <p class="mb-3 opacity-90">Áp dụng cho Thuốc không kê đơn (OTC), Thực phẩm chức năng và Thiết bị y tế. Nhận hàng nhanh tại quầy nhà thuốc F1 (B2C/O2O).</p>
+                    <div id="utmStatusBanner" class="small bg-dark bg-opacity-25 rounded-3 px-3 py-2 d-inline-block">
+                        Nguồn UTM hiện tại: <strong>{{ utm_source|default:"direct" }}</strong> · Chiến dịch: <strong>{{ utm_campaign|default:"(chưa gắn UTM)" }}</strong>
+                    </div>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <div class="bg-white text-dark rounded-4 p-3 text-start small">
+                        <div class="fw-bold text-primary mb-1">Link test UTM nhanh (Demo)</div>
+                        <div class="d-flex flex-column gap-1">
+                            <a href="?utm_source=facebook&utm_medium=cpc&utm_campaign=flash_sale_cuoi_tuan">?utm_source=facebook&amp;utm_campaign=flash_sale_cuoi_tuan</a>
+                            <a href="?utm_source=tiktok&utm_medium=social&utm_campaign=flash_sale_thang">?utm_source=tiktok&amp;utm_campaign=flash_sale_thang</a>
+                            <a href="?utm_source=google&utm_medium=cpc&utm_campaign=tim_kiem_nha_thuoc">?utm_source=google&amp;utm_campaign=tim_kiem_nha_thuoc</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Flash Sale Section -->
+        <section class="mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h5 fw-bold text-danger mb-0">⚡ Chương trình Flash Sale khung giờ ngắn</h2>
+                <span class="small text-muted">Nguồn dữ liệu: <code>vouchers.is_flash_sale = TRUE</code></span>
+            </div>
+            <div class="row g-3">
+                {% for fs in flash_sales %}
+                <div class="col-md-4">
+                    <div class="flash-card p-3 h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-danger">FLASH SALE</span>
+                                <span class="countdown-badge" data-countdown="{{ fs.ends_at }}">Đang tính...</span>
+                            </div>
+                            <h3 class="h6 fw-bold mb-1">{{ fs.name }}</h3>
+                            <div class="small text-muted mb-2">Danh mục: {{ fs.category_names|default:"OTC / TPCN / Thiết bị" }}</div>
+                            <div class="small mb-2">Đơn tối thiểu: <strong>{{ fs.min_order_amount|floatformat:0 }} đ</strong> · Đã dùng: <strong>{{ fs.used_count }}/{{ fs.usage_limit|default:"∞" }}</strong></div>
+                        </div>
+                        <div class="d-flex gap-2 align-items-center mt-2">
+                            <code class="bg-white border px-2 py-1 rounded flex-grow-1 text-center fw-bold text-danger">{{ fs.code }}</code>
+                            <button type="button" class="btn btn-sm btn-danger btn-copy-code" data-code="{{ fs.code }}">Sao chép &amp; Thử</button>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12"><div class="alert alert-light border">Hiện chưa có Flash Sale đang diễn ra.</div></div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Regular Vouchers + Interactive Validator -->
+        <section class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <h2 class="h5 fw-bold text-primary mb-3">🎟️ Mã Voucher đang hoạt động</h2>
+                <div class="d-flex flex-column gap-2">
+                    {% for v in regular_vouchers %}
+                    <div class="voucher-card p-3 d-flex justify-content-between align-items-center gap-3">
+                        <div>
+                            <div class="fw-bold">{{ v.name }} <code class="ms-1 text-primary">{{ v.code }}</code></div>
+                            <div class="small text-muted">Áp dụng: {{ v.category_names|default:"Không áp dụng thuốc kê đơn" }} · Tối thiểu {{ v.min_order_amount|floatformat:0 }} đ</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary btn-copy-code text-nowrap" data-code="{{ v.code }}">Thử mã</button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="bg-white border rounded-4 p-4 shadow-sm h-100">
+                    <h2 class="h5 fw-bold text-primary mb-2">Kiểm thử áp mã Voucher / Flash Sale</h2>
+                    <p class="small text-muted mb-3">Gọi trực tiếp API <code>POST /marketing/api/vouchers/validate/</code> — tự động chặn thuốc kê đơn theo đúng quy tắc nghiệp vụ.</p>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Chọn sản phẩm thử nghiệm</label>
+                        <select id="testerProduct" class="form-select form-select-sm">
+                            {% for p in tester_products %}
+                            <option value="{{ p.id }}">[{% if p.is_prescription %}KÊ ĐƠN{% else %}{{ p.category_name }}{% endif %}] {{ p.name }} — {{ p.price|floatformat:0 }} đ</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Số lượng</label>
+                            <input type="number" id="testerQty" class="form-control form-control-sm" value="2" min="1" max="10">
+                        </div>
+                        <div class="col-8">
+                            <label class="form-label small fw-semibold">Mã Voucher / Flash Sale</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="testerCode" class="form-control" value="FLASH20" placeholder="VD: FLASH20, CHAOBAN10">
+                                <button id="btnTestVoucher" class="btn btn-primary" type="button">Kiểm tra</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="voucherResultBox" class="alert alert-light border small mb-0">
+                        Chọn sản phẩm (thử chọn 1 thuốc kê đơn và 1 TPCN) rồi bấm <strong>Kiểm tra</strong> để xem kết quả.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Featured Promotional Products -->
+        <section>
+            <h2 class="h5 fw-bold text-primary mb-3">Sản phẩm ưu đãi nổi bật (Gắn Event Tracking)</h2>
+            <div class="row g-3">
+                {% for prod in featured_products %}
+                <div class="col-sm-6 col-lg-3">
+                    <div class="card h-100 border-0 shadow-sm rounded-4">
+                        <div class="card-body d-flex flex-column">
+                            <span class="badge bg-light text-secondary border align-self-start mb-2">{{ prod.category_name }}</span>
+                            <h3 class="h6 fw-bold flex-grow-1">{{ prod.name }}</h3>
+                            <div class="mb-2">
+                                <span class="fw-bold text-primary">{{ prod.price|floatformat:0 }} đ</span>
+                                {% if prod.compare_at_price %}
+                                <small class="text-muted text-decoration-line-through ms-1">{{ prod.compare_at_price|floatformat:0 }} đ</small>
+                                {% endif %}
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary w-100"
+                                data-track-event="add_to_cart"
+                                data-target-type="product"
+                                data-target-id="{{ prod.id }}"
+                                data-track-qty="1"
+                                data-track-price="{{ prod.price }}"
+                                onclick="this.textContent='✓ Đã ghi nhận sự kiện add_to_cart'">
+                                Thêm giỏ hàng (Track)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </main>
+
+    <script src="{% static 'js/tracker.js' %}" data-endpoint="/analytics/api/track/"></script>
+    <script>
+        (function () {
+            // Live Flash Sale countdown timers
+            function updateCountdowns() {
+                const now = Date.now();
+                document.querySelectorAll("[data-countdown]").forEach((el) => {
+                    const target = Date.parse(String(el.getAttribute("data-countdown") || "").replace(" ", "T"));
+                    if (isNaN(target)) return;
+                    const diff = Math.max(0, Math.floor((target - now) / 1000));
+                    if (diff === 0) {
+                        el.textContent = "Đã kết thúc";
+                        return;
+                    }
+                    const d = Math.floor(diff / 86400);
+                    const h = Math.floor((diff % 86400) / 3600);
+                    const m = Math.floor((diff % 3600) / 60);
+                    const s = diff % 60;
+                    const pad = (v) => String(v).padStart(2, "0");
+                    el.textContent = d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+                });
+            }
+            updateCountdowns();
+            setInterval(updateCountdowns, 1000);
+
+            // Copy voucher code & prefill tester
+            document.querySelectorAll(".btn-copy-code").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const code = btn.getAttribute("data-code");
+                    const input = document.getElementById("testerCode");
+                    if (input) input.value = code;
+                    if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+                    btn.textContent = "✓ Đã chọn";
+                    setTimeout(() => (btn.textContent = "Thử mã"), 1200);
+                });
+            });
+
+            // Interactive Voucher Validator
+            document.getElementById("btnTestVoucher")?.addEventListener("click", async () => {
+                const box = document.getElementById("voucherResultBox");
+                const code = document.getElementById("testerCode").value.trim();
+                const pid = parseInt(document.getElementById("testerProduct").value, 10);
+                const qty = parseInt(document.getElementById("testerQty").value, 10) || 1;
+                box.className = "alert alert-info small mb-0";
+                box.textContent = "Đang kiểm tra điều kiện áp mã...";
+                try {
+                    const res = await fetch("{% url 'marketing:api_validate_voucher' %}", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ code, items: [{ product_id: pid, quantity: qty }] }),
+                    });
+                    const data = await res.json();
+                    if (data.valid) {
+                        box.className = "alert alert-success small mb-0";
+                        box.innerHTML = `<strong>${data.message}</strong><br/>Tạm tính: ${Number(data.total_subtotal).toLocaleString("vi-VN")} đ · Giảm: <b>-${Number(data.discount_amount).toLocaleString("vi-VN")} đ</b> · Còn lại: <b>${Number(data.final_total).toLocaleString("vi-VN")} đ</b>`;
+                    } else {
+                        box.className = "alert alert-danger small mb-0";
+                        box.textContent = data.message || "Không áp dụng được mã.";
+                    }
+                } catch (err) {
+                    box.className = "alert alert-danger small mb-0";
+                    box.textContent = "Lỗi kết nối API kiểm tra voucher.";
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
