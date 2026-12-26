@@ -1,0 +1,98 @@
+{% load static %}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cẩm nang Sức khỏe & Kiến thức Dược phẩm | F1 Online Pharmacy</title>
+    <meta name="description" content="Tổng hợp bài viết kiến thức y tế, bệnh lý mạn tính, hoạt chất và hướng dẫn sử dụng thuốc an toàn do dược sĩ F1 kiểm duyệt (dữ liệu mô phỏng đồ án).">
+    <meta property="og:title" content="Cẩm nang Sức khỏe | F1 Online Pharmacy">
+    <meta property="og:description" content="Kiến thức sức khỏe, bệnh lý và hoạt chất chuẩn SEO có kiểm duyệt chuyên môn.">
+    <meta property="og:type" content="website">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script type="application/ld+json">{{ breadcrumb_json_ld|safe }}</script>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="/">F1 Online Pharmacy</a>
+            <div class="d-flex gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'marketing:campaign_landing' %}">Flash Sale &amp; Voucher</a>
+                <a class="btn btn-sm btn-primary" href="{% url 'analytics:dashboard' %}">Analytics Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container py-4">
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb small">
+                <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Cẩm nang sức khỏe</li>
+            </ol>
+        </nav>
+
+        <div class="bg-white border rounded-4 p-4 mb-4 shadow-sm">
+            <div class="row g-3 align-items-center">
+                <div class="col-lg-7">
+                    <h1 class="h3 fw-bold text-primary mb-2">Cẩm nang Sức khỏe &amp; Kiến thức Dược phẩm</h1>
+                    <p class="text-muted mb-0">Nội dung chuẩn SEO Y tế (E-E-A-T) có dược sĩ kiểm duyệt và gắn kết trực tiếp danh mục hoạt chất, thiết bị y tế.</p>
+                </div>
+                <div class="col-lg-5">
+                    <form method="get" class="d-flex gap-2" id="seoSearchForm">
+                        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Tìm bệnh lý, hoạt chất, từ khóa...">
+                        <button type="submit" class="btn btn-primary px-3">Tìm</button>
+                    </form>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <a href="{% url 'marketing:article_list' %}" class="btn btn-sm {% if not active_type %}btn-primary{% else %}btn-outline-secondary{% endif %}">Tất cả</a>
+                <a href="?type=disease_guide" class="btn btn-sm {% if active_type == 'disease_guide' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Bệnh lý</a>
+                <a href="?type=ingredient_guide" class="btn btn-sm {% if active_type == 'ingredient_guide' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Hoạt chất</a>
+                <a href="?type=medication_usage" class="btn btn-sm {% if active_type == 'medication_usage' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Hướng dẫn dùng thuốc</a>
+                <a href="?type=health_tip" class="btn btn-sm {% if active_type == 'health_tip' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Mẹo chăm sóc sức khỏe</a>
+            </div>
+        </div>
+
+        <div class="alert alert-info small py-2 mb-4">
+            <strong>Lưu ý mô phỏng đồ án:</strong> Toàn bộ bài viết y tế là dữ liệu mô phỏng phục vụ đồ án môn Thương mại điện tử, không thay thế tư vấn chẩn đoán của bác sĩ.
+        </div>
+
+        <div class="row g-3">
+            {% for art in articles %}
+            <div class="col-md-6 col-lg-4">
+                <article class="card h-100 border-0 shadow-sm rounded-4">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-primary-subtle text-primary">{{ art.article_type }}</span>
+                            <small class="text-muted">{{ art.reading_time_minutes|default:3 }} phút đọc · {{ art.view_count }} lượt xem</small>
+                        </div>
+                        <h2 class="h6 fw-bold">
+                            <a href="{% url 'marketing:article_detail' art.slug %}" class="text-decoration-none text-dark">{{ art.title }}</a>
+                        </h2>
+                        <p class="small text-muted flex-grow-1">{{ art.excerpt }}</p>
+                        <div class="border-top pt-2 mt-2 d-flex justify-content-between align-items-center small">
+                            <span class="text-success fw-semibold">{% if art.reviewer_name %}✓ {{ art.reviewer_name }}{% else %}F1 Pharmacy{% endif %}</span>
+                            <a href="{% url 'marketing:article_detail' art.slug %}" class="fw-semibold text-decoration-none">Đọc chi tiết →</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="alert alert-light border text-center py-4">Không tìm thấy bài viết phù hợp.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </main>
+
+    <script src="{% static 'js/tracker.js' %}" data-endpoint="/analytics/api/track/"></script>
+    <script>
+        document.getElementById("seoSearchForm")?.addEventListener("submit", function () {
+            const q = this.querySelector("input[name='q']")?.value?.trim();
+            if (q && window.F1Tracker) {
+                window.F1Tracker.search(q, null, { source: "seo_blog" });
+            }
+        });
+    </script>
+</body>
+</html>
