@@ -4,9 +4,11 @@ import hashlib
 import json
 import time
 
+from django.conf import settings
 from django.db import connection
-from django.http import JsonResponse
-from django.shortcuts import render
+from django.http import HttpResponseForbidden, JsonResponse
+from django.shortcuts import redirect, render
+from django.urls import NoReverseMatch, reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -24,9 +26,33 @@ VALID_EVENTS = {"page_view", "product_view", "search", "add_to_cart", "begin_che
 VALID_DEVICES = {"desktop", "mobile", "tablet", "other"}
 
 
+def _has_analytics_access(user) -> bool:
+    """Chỉ cho phép quản trị viên (is_staff/is_superuser hoặc role admin) xem Dashboard chứa email/IP."""
+    if not user or not user.is_authenticated:
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return True
+    role = getattr(user, "role", None)
+    role_code = getattr(role, "code", None) or getattr(user, "role_code", None)
+    return str(role_code or "").lower() == "admin"
+
+
+def _get_login_url() -> str:
+    """Ưu tiên trang đăng nhập riêng của hệ thống (settings.LOGIN_URL = accounts:login)."""
+    login_setting = getattr(settings, "LOGIN_URL", "/accounts/login/")
+    try:
+        return reverse(login_setting)
+    except NoReverseMatch:
+        return str(login_setting)
+
+
 @require_GET
 def dashboard_view(request):
-    """Trang Interactive Analytics Dashboard (Admin / BI)."""
+    """Trang Interactive Analytics Dashboard (Admin / BI) — chặn truy cập ẩn danh & non-admin."""
+    if not request.user.is_authenticated:
+        return redirect(f"{_get_login_url()}?next={request.path}")
+    if not _has_analytics_access(request.user):
+        return HttpResponseForbidden("403 Forbidden: Chỉ quản trị viên mới được phép truy cập Analytics Dashboard.")
     f = AnalyticsFilter.from_request(request.GET)
     try:
         categories = fetch_all_dicts("SELECT id, name FROM categories WHERE is_active = TRUE ORDER BY display_order, id")
@@ -51,7 +77,9 @@ def dashboard_view(request):
 
 @require_GET
 def api_overview(request):
-    """API JSON tổng hợp toàn bộ 5 Analytics Services theo bộ lọc chung."""
+    """API JSON tổng hợp toàn bộ 5 Analytics Services theo bộ lọc chung (yêu cầu quyền Admin)."""
+    if not _has_analytics_access(request.user):
+        return JsonResponse({"error": "Forbidden: Admin access required."}, status=403)
     t0 = time.perf_counter()
     f = AnalyticsFilter.from_request(request.GET)
 
@@ -71,7 +99,9 @@ def api_overview(request):
 
 @require_GET
 def api_drilldown(request):
-    """API Drill-down chi tiết khi click vào biểu đồ (orders / batches / pharmacist)."""
+    """API Drill-down chi tiết khi click vào biểu đồ (yêu cầu quyền Admin)."""
+    if not _has_analytics_access(request.user):
+        return JsonResponse({"error": "Forbidden: Admin access required."}, status=403)
     f = AnalyticsFilter.from_request(request.GET)
     drill_type = (request.GET.get("type") or "").strip().lower()
 

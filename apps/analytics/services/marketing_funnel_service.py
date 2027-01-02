@@ -146,7 +146,7 @@ class MarketingFunnelService:
             act_params,
         )
 
-        # 5. Voucher & Flash Sale performance
+        # 5. Voucher & Flash Sale performance (only count applied redemptions in selected period)
         vouchers = fetch_all_dicts(
             """
             SELECT
@@ -154,7 +154,7 @@ class MarketingFunnelService:
                 v.name,
                 v.is_flash_sale,
                 v.status,
-                COUNT(vr.id) AS redemptions,
+                COUNT(CASE WHEN vr.status = 'applied' THEN vr.id END) AS redemptions,
                 COALESCE(SUM(CASE WHEN vr.status = 'applied' THEN vr.discount_amount ELSE 0 END), 0) AS total_discount
             FROM vouchers v
             LEFT JOIN voucher_redemptions vr

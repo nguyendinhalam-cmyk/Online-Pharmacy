@@ -42,7 +42,9 @@
             <a class="navbar-brand fw-bold text-primary" href="/">F1 Online Pharmacy</a>
             <div class="d-flex gap-2">
                 <a class="btn btn-sm btn-outline-secondary" href="{% url 'marketing:article_list' %}">Cẩm nang SEO</a>
+                {% if request.user.is_authenticated and request.user.is_staff %}
                 <a class="btn btn-sm btn-primary" href="{% url 'analytics:dashboard' %}">Analytics Dashboard</a>
+                {% endif %}
             </div>
         </div>
     </nav>
@@ -54,7 +56,7 @@
                 <div class="col-lg-8">
                     <span class="badge bg-warning text-dark mb-2">CHIẾN DỊCH TIẾP THỊ SỐ · UTM LANDING PAGE</span>
                     <h1 class="h2 fw-bold mb-2">Tuần Lễ Sức Khỏe — Flash Sale &amp; Voucher Lên Đến 25%</h1>
-                    <p class="mb-3 opacity-90">Áp dụng cho Thuốc không kê đơn (OTC), Thực phẩm chức năng và Thiết bị y tế. Nhận hàng nhanh tại quầy nhà thuốc F1 (B2C/O2O).</p>
+                    <p class="mb-3 opacity-90">Chỉ áp dụng cho Thực phẩm chức năng và Chăm sóc sức khỏe / Thiết bị y tế (không áp dụng khuyến mãi cho thuốc chữa bệnh kê đơn và không kê đơn). Nhận hàng nhanh tại quầy nhà thuốc F1 (B2C/O2O).</p>
                     <div id="utmStatusBanner" class="small bg-dark bg-opacity-25 rounded-3 px-3 py-2 d-inline-block">
                         Nguồn UTM hiện tại: <strong>{{ utm_source|default:"direct" }}</strong> · Chiến dịch: <strong>{{ utm_campaign|default:"(chưa gắn UTM)" }}</strong>
                     </div>
@@ -123,12 +125,12 @@
             <div class="col-lg-6">
                 <div class="bg-white border rounded-4 p-4 shadow-sm h-100">
                     <h2 class="h5 fw-bold text-primary mb-2">Kiểm thử áp mã Voucher / Flash Sale</h2>
-                    <p class="small text-muted mb-3">Gọi trực tiếp API <code>POST /marketing/api/vouchers/validate/</code> — tự động chặn thuốc kê đơn theo đúng quy tắc nghiệp vụ.</p>
+                    <p class="small text-muted mb-3">Gọi trực tiếp API <code>POST /marketing/api/vouchers/validate/</code> — tự động chặn cả <strong>thuốc kê đơn</strong> và <strong>thuốc không kê đơn (OTC)</strong> theo quy định khuyến mại.</p>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Chọn sản phẩm thử nghiệm</label>
                         <select id="testerProduct" class="form-select form-select-sm">
                             {% for p in tester_products %}
-                            <option value="{{ p.id }}">[{% if p.is_prescription %}KÊ ĐƠN{% else %}{{ p.category_name }}{% endif %}] {{ p.name }} — {{ p.price|floatformat:0 }} đ</option>
+                            <option value="{{ p.id }}">[{% if p.product_type == 'prescription' %}THUỐC KÊ ĐƠN{% elif p.product_type == 'otc' %}THUỐC OTC{% else %}{{ p.category_name }}{% endif %}] {{ p.name }} — {{ p.price|floatformat:0 }} đ</option>
                             {% endfor %}
                         </select>
                     </div>

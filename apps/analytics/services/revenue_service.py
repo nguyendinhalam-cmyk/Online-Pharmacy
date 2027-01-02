@@ -38,7 +38,9 @@ class RevenueAnalyticsService:
         prev_where, prev_params = build_order_where(prev_filter, "o")
         prev_kpi = fetch_one_dict(
             f"""
-            SELECT COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) AS prev_revenue
+            SELECT
+                SUM(CASE WHEN o.status = 'completed' THEN 1 ELSE 0 END) AS prev_completed_orders,
+                COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.total_amount ELSE 0 END), 0) AS prev_revenue
             FROM orders o
             WHERE {prev_where}
             """,
@@ -46,7 +48,8 @@ class RevenueAnalyticsService:
         )
         net_rev = float(kpi.get("net_revenue") or 0)
         prev_rev = float(prev_kpi.get("prev_revenue") or 0)
-        growth_pct = round(((net_rev - prev_rev) / prev_rev) * 100, 1) if prev_rev > 0 else None
+        prev_completed = int(prev_kpi.get("prev_completed_orders") or 0)
+        growth_pct = round(((net_rev - prev_rev) / prev_rev) * 100, 1) if (prev_completed >= 5 and prev_rev > 0) else None
 
         # Time-series: group by day if <= 45 days, else by YYYY-MM
         date_fmt = "%Y-%m-%d" if span_days <= 45 else "%Y-%m"
@@ -183,3 +186,4 @@ class RevenueAnalyticsService:
             """,
             params,
         )
+
