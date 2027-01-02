@@ -10,6 +10,7 @@ class Order(models.Model):
     payment_status = models.CharField(max_length=30, default="unpaid")
     subtotal = models.DecimalField(max_digits=15, decimal_places=2)
     total_amount = models.DecimalField(max_digits=15, decimal_places=2)
+    paid_amount = models.DecimalField(max_digits=15, decimal_places=2, default=0)
     customer_note = models.TextField(null=True)
     placed_at = models.DateTimeField(auto_now_add=True)
 
