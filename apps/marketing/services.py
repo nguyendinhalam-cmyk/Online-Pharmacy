@@ -141,7 +141,7 @@ def get_campaign_data() -> dict[str, Any]:
             v.id, v.code, v.name, v.description, v.discount_type, v.discount_value,
             v.min_order_amount, v.max_discount_amount, v.usage_limit, v.per_user_limit,
             v.starts_at, v.ends_at, v.is_flash_sale, v.status,
-            COUNT(CASE WHEN vr.status = 'applied' THEN vr.id END) AS used_count,
+            COUNT(DISTINCT CASE WHEN vr.status = 'applied' THEN vr.id END) AS used_count,
             GROUP_CONCAT(DISTINCT c.name ORDER BY c.id SEPARATOR ', ') AS category_names
         FROM vouchers v
         LEFT JOIN voucher_redemptions vr ON vr.voucher_id = v.id
@@ -156,29 +156,30 @@ def get_campaign_data() -> dict[str, Any]:
     flash_sales = [v for v in vouchers if v.get("is_flash_sale")]
     regular_vouchers = [v for v in vouchers if not v.get("is_flash_sale")]
 
-    # Featured non-prescription products with compare_at_price or popular supplements/OTC
+    # Featured eligible products (Supplements & Healthcare/Medical Devices ONLY — Decree 81/2018 bans drug promos)
     featured_products = fetch_all_dicts(
         """
         SELECT
             p.id, p.name, p.slug, p.sku, p.price, p.compare_at_price,
-            p.unit, p.is_prescription, c.name AS category_name
+            p.unit, p.is_prescription, p.product_type, c.name AS category_name
         FROM products p
         JOIN categories c ON c.id = p.category_id
-        WHERE p.status = 'active' AND p.is_prescription = FALSE
+        WHERE p.status = 'active'
+          AND p.product_type IN ('supplement', 'healthcare', 'medical_device')
         ORDER BY (p.compare_at_price IS NOT NULL) DESC, p.price DESC
         LIMIT 8
         """
     )
 
-    # Sample prescription product for live demo of prescription voucher exclusion
+    # Sample products for tester: include prescription, OTC (both blocked) and eligible supplements/devices
     sample_products_for_tester = fetch_all_dicts(
         """
-        SELECT p.id, p.name, p.price, p.is_prescription, c.name AS category_name
+        SELECT p.id, p.name, p.price, p.is_prescription, p.product_type, c.name AS category_name
         FROM products p
         JOIN categories c ON c.id = p.category_id
         WHERE p.status = 'active'
-        ORDER BY p.is_prescription DESC, p.id ASC
-        LIMIT 12
+          AND p.id IN (1, 2, 17, 18, 35, 36, 37, 40, 51, 52, 54, 62)
+        ORDER BY FIELD(p.product_type, 'prescription', 'otc', 'supplement', 'healthcare', 'medical_device'), p.id ASC
         """
     )
 
@@ -196,8 +197,9 @@ def validate_voucher_for_items(
     user_id: int | None = None,
 ) -> dict[str, Any]:
     """
-    Kiểm tra & tính giảm giá Voucher / Flash Sale theo đúng Quy tắc nghiệp vụ #3:
-    - Không áp dụng cho bất kỳ sản phẩm kê đơn nào (is_prescription = 1).
+    Kiểm tra & tính giảm giá Voucher / Flash Sale tuân thủ Điều 100 Luật Thương mại & Nghị định 81/2018:
+    - KHÔNG áp dụng khuyến mãi cho thuốc chữa bệnh (gồm cả thuốc kê đơn 'prescription' và thuốc không kê đơn 'otc').
+    - Chỉ áp dụng cho Thực phẩm chức năng ('supplement') và Chăm sóc sức khỏe / Thiết bị y tế ('healthcare', 'medical_device').
     - Kiểm tra thời gian hiệu lực, lượt dùng tổng, lượt dùng/khách, danh mục & giá trị đơn tối thiểu.
     """
     clean_code = (code or "").strip().upper()
@@ -264,7 +266,7 @@ def validate_voucher_for_items(
 
     total_subtotal = 0.0
     eligible_subtotal = 0.0
-    excluded_rx_names: list[str] = []
+    excluded_drug_names: list[str] = []
 
     for it in items:
         pid = int(it.get("product_id") or 0)
@@ -275,24 +277,27 @@ def validate_voucher_for_items(
         line_val = float(prod["price"]) * qty
         total_subtotal += line_val
 
-        # Rule #3: NEVER apply voucher to prescription products
-        if prod["is_prescription"] or prod["product_type"] == "prescription":
-            excluded_rx_names.append(prod["name"])
+        # Legal rule (Commercial Law Art. 100 / Decree 81/2018): NEVER apply promotions to human medicines (Rx or OTC)
+        if prod["is_prescription"] or prod["product_type"] in ("prescription", "otc"):
+            excluded_drug_names.append(prod["name"])
             continue
 
         if not allowed_cats or int(prod["category_id"]) in allowed_cats:
             eligible_subtotal += line_val
 
     if eligible_subtotal <= 0:
-        if excluded_rx_names:
+        if excluded_drug_names:
             return {
                 "valid": False,
-                "message": f"Không thể áp mã cho thuốc kê đơn ({', '.join(excluded_rx_names)}) theo quy định ngành dược.",
-                "excluded_prescription_items": excluded_rx_names,
+                "message": (
+                    f"Không thể áp mã khuyến mãi cho thuốc chữa bệnh ({', '.join(excluded_drug_names)}) "
+                    "— gồm cả thuốc kê đơn và không kê đơn — theo quy định pháp luật về khuyến mại."
+                ),
+                "excluded_drug_items": excluded_drug_names,
             }
         return {
             "valid": False,
-            "message": f"Giỏ hàng không có sản phẩm thuộc danh mục áp dụng của mã '{clean_code}'.",
+            "message": f"Giỏ hàng không có sản phẩm thuộc danh mục áp dụng (TPCN / Thiết bị y tế) của mã '{clean_code}'.",
         }
 
     min_order = float(voucher.get("min_order_amount") or 0)
@@ -315,8 +320,8 @@ def validate_voucher_for_items(
     final_total = round(max(0.0, total_subtotal - discount), 2)
 
     msg = f"Áp dụng thành công mã '{clean_code}' (-{discount:,.0f} đ)."
-    if excluded_rx_names:
-        msg += f" Lưu ý: Đã tự động loại trừ thuốc kê đơn ({', '.join(excluded_rx_names)})."
+    if excluded_drug_names:
+        msg += f" Lưu ý: Đã tự động loại trừ thuốc chữa bệnh ({', '.join(excluded_drug_names)})."
 
     return {
         "valid": True,
@@ -326,6 +331,6 @@ def validate_voucher_for_items(
         "eligible_subtotal": round(eligible_subtotal, 2),
         "discount_amount": discount,
         "final_total": final_total,
-        "excluded_prescription_items": excluded_rx_names,
+        "excluded_drug_items": excluded_drug_names,
         "message": msg,
     }
