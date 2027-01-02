@@ -7,8 +7,9 @@
  *
  * 2) Tự động thực hiện:
  *    - Đọc ?utm_source=...&utm_medium=...&utm_campaign=... trên URL,
- *      lưu vào localStorage + Cookie (f1_utm_source, f1_utm_medium, f1_utm_campaign)
- *      để Backend TV2 đọc trực tiếp từ request.COOKIES khi tạo đơn hàng (bảng orders).
+ *      lưu THEO PHIÊN (sessionStorage + Session Cookie: f1_utm_source, f1_utm_medium, f1_utm_campaign)
+ *      theo quy tắc Last-touch trong phiên; tự hủy khi đóng trình duyệt.
+ *      Backend TV2 đọc trực tiếp từ request.COOKIES khi tạo đơn hàng (bảng orders).
  *    - Tự bắn sự kiện `page_view` (tự động bỏ qua trang /analytics/ và /django-admin/).
  *    - Tự bắt sự kiện trên các nút có gắn thuộc tính HTML:
  *        <button data-track-event="add_to_cart" data-target-type="product" data-target-id="7" data-track-price="120000">
@@ -28,8 +29,7 @@
     const AUTO_PAGEVIEW = !(scriptEl && scriptEl.getAttribute("data-disable-auto-pageview") === "true");
 
     const STORAGE_SESSION_KEY = "f1_session_id";
-    const STORAGE_UTM_KEY = "f1_utm_attribution";
-    const UTM_COOKIE_DAYS = 7;
+    const LEGACY_UTM_STORAGE_KEY = "f1_utm_attribution";
 
     const VALID_EVENTS = new Set([
         "page_view",
@@ -40,9 +40,34 @@
         "purchase",
     ]);
 
-    function setCookie(name, value, days) {
-        const expires = new Date(Date.now() + days * 864e5).toUTCString();
-        document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value || "")}; expires=${expires}; path=/; SameSite=Lax`;
+    function setSessionCookie(name, value) {
+        // Session cookie (no Expires/Max-Age): shared across tabs, cleared when browser closes
+        document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value || "")}; path=/; SameSite=Lax`;
+    }
+
+    function deleteCookie(name) {
+        document.cookie = `${encodeURIComponent(name)}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+    }
+
+    function getCookie(name) {
+        const prefix = encodeURIComponent(name) + "=";
+        const parts = (document.cookie || "").split(";");
+        for (let i = 0; i < parts.length; i++) {
+            const c = parts[i].trim();
+            if (c.indexOf(prefix) === 0) {
+                return decodeURIComponent(c.slice(prefix.length)) || null;
+            }
+        }
+        return null;
+    }
+
+    function cleanupLegacyStorage() {
+        try {
+            window.localStorage.removeItem(LEGACY_UTM_STORAGE_KEY);
+            window.sessionStorage.removeItem(LEGACY_UTM_STORAGE_KEY);
+        } catch (_) {
+            // ignore
+        }
     }
 
     function getSessionId() {
@@ -71,39 +96,32 @@
     }
 
     function captureUtmFromUrl() {
+        cleanupLegacyStorage();
         const params = new URLSearchParams(window.location.search);
-        const src = (params.get("utm_source") || "").trim().toLowerCase();
-        const med = (params.get("utm_medium") || "").trim().toLowerCase();
-        const camp = (params.get("utm_campaign") || "").trim();
+        const hasAnyUtm = params.has("utm_source") || params.has("utm_medium") || params.has("utm_campaign");
 
-        if (src || med || camp) {
-            const utm = {
-                utm_source: src || null,
-                utm_medium: med || null,
-                utm_campaign: camp || null,
-                captured_at: new Date().toISOString(),
-            };
-            try {
-                window.localStorage.setItem(STORAGE_UTM_KEY, JSON.stringify(utm));
-            } catch (_) {
-                // ignore storage quota errors
-            }
-            if (src) setCookie("f1_utm_source", src, UTM_COOKIE_DAYS);
-            if (med) setCookie("f1_utm_medium", med, UTM_COOKIE_DAYS);
-            if (camp) setCookie("f1_utm_campaign", camp, UTM_COOKIE_DAYS);
-            return utm;
+        if (hasAnyUtm) {
+            const src = (params.get("utm_source") || "").trim().toLowerCase();
+            const med = (params.get("utm_medium") || "").trim().toLowerCase();
+            const camp = (params.get("utm_campaign") || "").trim();
+
+            // Always overwrite all 3 session cookies together (clear missing ones)
+            if (src) setSessionCookie("f1_utm_source", src); else deleteCookie("f1_utm_source");
+            if (med) setSessionCookie("f1_utm_medium", med); else deleteCookie("f1_utm_medium");
+            if (camp) setSessionCookie("f1_utm_campaign", camp); else deleteCookie("f1_utm_campaign");
+
+            return { utm_source: src || null, utm_medium: med || null, utm_campaign: camp || null };
         }
         return getStoredUtm();
     }
 
     function getStoredUtm() {
-        try {
-            const raw = window.localStorage.getItem(STORAGE_UTM_KEY);
-            if (raw) return JSON.parse(raw);
-        } catch (_) {
-            // ignore
-        }
-        return { utm_source: null, utm_medium: null, utm_campaign: null };
+        // Session cookies are the single source of truth across all tabs in the same browser session
+        return {
+            utm_source: getCookie("f1_utm_source"),
+            utm_medium: getCookie("f1_utm_medium"),
+            utm_campaign: getCookie("f1_utm_campaign"),
+        };
     }
 
     function sendPayload(payload) {
