@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 SEED = 20260430
+ANCHOR_DATE = "2027-01-02"  # Fixed snapshot date so report numbers match defense demo 100%
 random.seed(SEED)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -224,12 +225,12 @@ def main():
     lines.append("-- Run ONCE immediately after schema.sql.")
     lines.append("-- Demo logins: admin@ / duocsi1..4@ / staff1..3@ / khach1..52@example.com")
     lines.append("-- Demo password: Demo@12345 (Django pbkdf2_sha256)")
-    lines.append("-- Relative dates anchored at @today := CURDATE() -> always fresh!")
+    lines.append(f"-- Fixed anchor date @today := DATE('{ANCHOR_DATE}') -> 100% stable between report & demo!")
     lines.append("-- =============================================================")
     lines.append("")
     lines.append("USE online_pharmacy;")
     lines.append("SET NAMES utf8mb4;")
-    lines.append("SET @today := CURDATE();")
+    lines.append(f"SET @today := DATE('{ANCHOR_DATE}');")
     lines.append("START TRANSACTION;")
 
     # 1. roles
@@ -456,9 +457,15 @@ def main():
     batch_id = 1
 
     # Every product gets a healthy primary batch (A: >220..560 days remaining)
+    # Scale quantity realistically by unit_cost so stock value stays balanced vs 6-month revenue
     for pid, info in prod_info.items():
         rec_id = (pid % 6) + 1  # receipts 1..6
-        qty_rec = random.randint(120, 240)
+        if info["unit_cost"] >= 300000:
+            qty_rec = random.randint(12, 22)
+        elif info["unit_cost"] >= 100000:
+            qty_rec = random.randint(25, 45)
+        else:
+            qty_rec = random.randint(40, 75)
         exp_days = random.randint(240, 560)
         mfg_days = exp_days - 730
         batches_meta.append({
@@ -491,7 +498,10 @@ def main():
         used_bn.add((pid, bn))
         exp_days = random.randint(lo, hi)
         mfg_days = exp_days - 730
-        qty_rec = random.randint(15, 55) if bucket_tag in ("expired", "1_30") else random.randint(30, 90)
+        if info["unit_cost"] >= 300000:
+            qty_rec = random.randint(4, 9) if bucket_tag in ("expired", "1_30") else random.randint(6, 14)
+        else:
+            qty_rec = random.randint(8, 20) if bucket_tag in ("expired", "1_30") else random.randint(15, 35)
         is_blocked = idx_e in (3, 19, 37, 55) and bucket_tag != "expired"
         block_reason = "Thu hồi kiểm nghiệm mẫu lô sản xuất" if is_blocked else None
         batches_meta.append({
@@ -512,15 +522,16 @@ def main():
         product_sellable_batches[pid].sort(key=lambda x: x["exp_days"])
 
     # 10. vouchers & voucher_categories (8 vouchers: 5 normal + 3 Flash Sale)
+    # Decree 81/2018 & Commercial Law Art. 100: ONLY categories 3 (TPCN) & 4 (Chăm sóc sức khỏe / Thiết bị y tế)
     vouchers_def = [
-        (1, "CHAOBAN10", "Giảm 10% chào bạn mới", "percentage", 10, 100000, 50000, 300, 2, -180, 90, False, "active", [2, 3]),
-        (2, "GIAM30K", "Giảm 30.000đ đơn từ 200K", "fixed_amount", 30000, 200000, None, 250, 3, -150, 60, False, "active", [3, 4]),
-        (3, "FLASH20", "Flash Sale 20% TPCN", "percentage", 20, 100000, 80000, 80, 1, -2, 3, True, "active", [3]),
-        (4, "HETHAN20K", "Voucher cũ đã hết hạn", "fixed_amount", 20000, 80000, None, 100, 1, -170, -110, False, "expired", [2]),
+        (1, "CHAOBAN10", "Giảm 10% chào bạn mới (TPCN & Thiết bị)", "percentage", 10, 100000, 50000, 300, 2, -180, 90, False, "active", [3, 4]),
+        (2, "GIAM30K", "Giảm 30.000đ đơn từ 200K (TPCN & Thiết bị)", "fixed_amount", 30000, 200000, None, 250, 3, -150, 60, False, "active", [3, 4]),
+        (3, "FLASH20", "Flash Sale 20% Thực phẩm chức năng", "percentage", 20, 100000, 80000, 80, 1, -2, 20, True, "active", [3]),
+        (4, "HETHAN20K", "Voucher cũ đã hết hạn (TPCN)", "fixed_amount", 20000, 80000, None, 100, 1, -170, -110, False, "expired", [3]),
         (5, "SUCKHOE50K", "Giảm 50.000đ Thiết bị y tế", "fixed_amount", 50000, 350000, None, 150, 2, -140, 45, False, "active", [4]),
-        (6, "FLASHO2O15", "Flash Sale Cuối Tuần 15%", "percentage", 15, 120000, 60000, 60, 1, -30, 15, True, "active", [2, 3, 4]),
-        (7, "NHACMUATAI10", "Ưu đãi khách tái mua 10%", "percentage", 10, 100000, 40000, 200, 3, -120, 90, False, "active", [2, 3]),
-        (8, "FLASHDEAL25", "Flash Sale Giờ Vàng 25%", "percentage", 25, 150000, 100000, 40, 1, -1, 2, True, "active", [3, 4]),
+        (6, "FLASHO2O15", "Flash Sale Cuối Tuần 15% (TPCN & Thiết bị)", "percentage", 15, 120000, 60000, 60, 1, -30, 25, True, "active", [3, 4]),
+        (7, "NHACMUATAI10", "Ưu đãi khách tái mua 10% (TPCN)", "percentage", 10, 100000, 40000, 200, 3, -120, 90, False, "active", [3]),
+        (8, "FLASHDEAL25", "Flash Sale Giờ Vàng 25% (TPCN & Thiết bị)", "percentage", 25, 150000, 100000, 40, 1, -1, 28, True, "active", [3, 4]),
     ]
     voucher_rows = []
     vcat_rows = []
@@ -674,25 +685,40 @@ def main():
             subtotal += line_sub
             line_specs.append((pid, info, qty, line_sub))
 
-        # Apply voucher ONLY if non-prescription and online (~35% chance)
+        # Apply voucher ONLY on eligible non-drug items (supplement / healthcare / medical_device — Decree 81/2018)
         voucher_id = None
         discount_amount = 0
-        if not has_rx and not is_counter and random.random() < 0.38:
-            eligible_vids = []
-            order_cats = {spec[1]["category_id"] for spec in line_specs}
-            for vid, v in voucher_by_id.items():
-                if v["s_off"] <= d_off <= v["e_off"] and subtotal >= v["min_ord"] and (order_cats & v["cats"]):
-                    eligible_vids.append(vid)
-            if eligible_vids:
-                voucher_id = random.choice(eligible_vids)
-                v = voucher_by_id[voucher_id]
-                if v["dtype"] == "percentage":
-                    disc = int(subtotal * v["dval"] / 100)
-                    if v["max_disc"] is not None:
-                        disc = min(disc, int(v["max_disc"]))
-                    discount_amount = disc
-                else:
-                    discount_amount = min(int(v["dval"]), subtotal)
+        discount_target_idx = None
+        if not is_counter and random.random() < 0.42:
+            eligible_specs = [
+                (i_idx, spec)
+                for i_idx, spec in enumerate(line_specs)
+                if spec[1]["product_type"] in ("supplement", "healthcare", "medical_device")
+            ]
+            if eligible_specs:
+                eligible_cats = {spec[1]["category_id"] for _, spec in eligible_specs}
+                eligible_sub = sum(spec[3] for _, spec in eligible_specs)
+                eligible_vids = []
+                for vid, v in voucher_by_id.items():
+                    if v["s_off"] <= d_off <= v["e_off"] and eligible_sub >= v["min_ord"] and (eligible_cats & v["cats"]):
+                        eligible_vids.append(vid)
+                if eligible_vids:
+                    voucher_id = random.choice(eligible_vids)
+                    v = voucher_by_id[voucher_id]
+                    # Compute eligible subtotal restricted to the voucher's allowed categories
+                    v_eligible_specs = [(i_idx, spec) for i_idx, spec in eligible_specs if spec[1]["category_id"] in v["cats"]]
+                    v_elig_sub = sum(spec[3] for _, spec in v_eligible_specs)
+                    if v_elig_sub >= v["min_ord"] and v_eligible_specs:
+                        if v["dtype"] == "percentage":
+                            disc = int(v_elig_sub * v["dval"] / 100)
+                            if v["max_disc"] is not None:
+                                disc = min(disc, int(v["max_disc"]))
+                            discount_amount = disc
+                        else:
+                            discount_amount = min(int(v["dval"]), v_elig_sub)
+                        discount_target_idx = v_eligible_specs[0][0]
+                    else:
+                        voucher_id = None
 
         total_amount = subtotal - discount_amount
 
@@ -744,7 +770,7 @@ def main():
         # Order items + batch allocation + inventory transactions
         created_oibs = []  # (oib_id, batch_dict, qty)
         for i_idx, (pid, info, qty, line_sub) in enumerate(line_specs):
-            item_disc = discount_amount if i_idx == 0 else 0
+            item_disc = min(discount_amount, line_sub) if (discount_target_idx is not None and i_idx == discount_target_idx) else 0
             line_total = max(0, line_sub - item_disc)
             order_items_rows.append((
                 str(oi_id), str(oid), str(pid), sql_str(info["name"]), sql_str(info["sku"]),
@@ -1513,7 +1539,7 @@ def main():
         "",
         f"- **Script sinh dữ liệu:** `database/dataset/generate_full_seed.py` (Random seed: `{SEED}`)",
         "- **File SQL đầu ra:** `database/seeders/seed_full.sql` (tương thích 100% `database/schema.sql` v2.1 – 43 bảng)",
-        "- **Khoảng thời gian mô phỏng:** 180 ngày (~6 tháng gần nhất, neo động theo `CURDATE()`)",
+        f"- **Khoảng thời gian mô phỏng:** 180 ngày (~6 tháng, cố định ngày mốc `{ANCHOR_DATE}` để số liệu ổn định giữa báo cáo và buổi bảo vệ)",
         f"- **Tổng doanh thu đơn hoàn tất (`completed`):** {revenue_completed:,} VNĐ",
         "",
         "## 1. Số lượng bản ghi theo 43 bảng",
