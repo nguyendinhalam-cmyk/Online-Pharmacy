@@ -68,21 +68,34 @@ class SecurityMonitorService:
             ["%Y-%m", f.from_ts, f.to_ts],
         )
 
-        # 3. Brute-force suspect IPs (>= 5 failed logins)
+        # 3. Brute-force suspect IPs (>= 5 login_failed within any 15-minute sliding window)
         suspect_ips = fetch_all_dicts(
             """
+            WITH windowed AS (
+                SELECT
+                    ip_address,
+                    user_id,
+                    created_at,
+                    COUNT(*) OVER (
+                        PARTITION BY ip_address
+                        ORDER BY created_at
+                        RANGE BETWEEN INTERVAL 15 MINUTE PRECEDING AND CURRENT ROW
+                    ) AS attempts_in_15m
+                FROM audit_logs
+                WHERE created_at BETWEEN %s AND %s
+                  AND action = 'login_failed'
+                  AND ip_address IS NOT NULL
+            )
             SELECT
                 ip_address,
+                MAX(attempts_in_15m) AS max_attempts_15m,
                 COUNT(*) AS failed_attempts,
                 COUNT(DISTINCT user_id) AS affected_users,
                 MAX(created_at) AS last_seen
-            FROM audit_logs
-            WHERE created_at BETWEEN %s AND %s
-              AND action = 'login_failed'
-              AND ip_address IS NOT NULL
+            FROM windowed
             GROUP BY ip_address
-            HAVING COUNT(*) >= 5
-            ORDER BY failed_attempts DESC
+            HAVING MAX(attempts_in_15m) >= 5
+            ORDER BY max_attempts_15m DESC, failed_attempts DESC
             LIMIT 10
             """,
             [f.from_ts, f.to_ts],
