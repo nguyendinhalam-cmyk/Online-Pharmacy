@@ -15,3 +15,14 @@ class Prescription(models.Model):
         db_table = "prescriptions"
         managed = False
         ordering = ["-id"]
+
+class PrescriptionReview(models.Model):
+    prescription = models.ForeignKey(Prescription, models.CASCADE)
+    pharmacist_id = models.BigIntegerField()
+    decision = models.CharField(max_length=20)
+    review_note = models.TextField(null=True)
+    reviewed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "prescription_reviews"
+        managed = False

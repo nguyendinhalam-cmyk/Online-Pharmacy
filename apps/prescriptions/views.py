@@ -4,14 +4,17 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+from apps.accounts.decorators import role_required
 from apps.accounts.services import db_user_id
 
 from .forms import UploadForm
 from .models import Prescription
+from .services import OPEN, review
+
 
 PRIVATE_DIR = Path(settings.BASE_DIR) / "private_uploads"
 
@@ -51,3 +54,17 @@ def download(request, pk):
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@role_required(["PHARMACIST"])
+def review_list(request):
+    if request.method == "POST":
+        item = get_object_or_404(Prescription, pk=request.POST.get("id") or 0)
+        try:
+            review(item.pk, db_user_id(request.user), request.POST.get("decision"), request.POST.get("note", ""))
+            messages.success(request, "Đã cập nhật đơn thuốc.")
+        except ValidationError as e:
+            messages.error(request, e.messages[0])
+        return redirect("prescriptions:review")
+    waiting = Prescription.objects.filter(status__in=OPEN).order_by("id")
+    return render(request, "prescriptions/review.html", {"prescriptions": waiting})
