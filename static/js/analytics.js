@@ -174,7 +174,7 @@
 
         document.getElementById("kpiRevenue").textContent = fmtVnd(rev.net_revenue);
         const growthText = rev.growth_pct === null
-            ? `Giảm giá voucher: ${fmtVnd(rev.total_discount)}`
+            ? "Chưa đủ dữ liệu so sánh"
             : `${rev.growth_pct >= 0 ? "▲" : "▼"} ${Math.abs(rev.growth_pct)}% so với kỳ trước`;
         document.getElementById("kpiGrowth").textContent = growthText;
 
@@ -510,11 +510,11 @@
             ipBody.innerHTML = (sec.suspect_ips || []).map((ip) => `
                 <tr>
                     <td><code>${ip.ip_address}</code></td>
-                    <td class="text-end fw-bold text-danger">${fmtNum(ip.failed_attempts)}</td>
+                    <td class="text-end fw-bold text-danger">${fmtNum(ip.max_attempts_15m)} / ${fmtNum(ip.failed_attempts)}</td>
                     <td class="text-end">${fmtNum(ip.affected_users)}</td>
                     <td>${String(ip.last_seen || "").replace("T", " ").slice(0, 16)}</td>
                 </tr>
-            `).join("") || '<tr><td colspan="4" class="text-center text-muted">Không phát hiện IP brute-force</td></tr>';
+            `).join("") || '<tr><td colspan="4" class="text-center text-muted">Không phát hiện IP brute-force (&ge; 5 lần/15 phút)</td></tr>';
         }
 
         const alertBody = document.getElementById("tblRecentAlerts");
@@ -601,4 +601,3 @@
         }
     }
 })();
-
