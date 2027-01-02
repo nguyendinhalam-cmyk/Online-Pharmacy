@@ -18,7 +18,9 @@
             <a class="navbar-brand fw-bold text-primary" href="/">F1 Online Pharmacy</a>
             <div class="d-flex gap-2">
                 <a class="btn btn-sm btn-outline-primary" href="{% url 'marketing:campaign_landing' %}">Flash Sale &amp; Voucher</a>
+                {% if request.user.is_authenticated and request.user.is_staff %}
                 <a class="btn btn-sm btn-primary" href="{% url 'analytics:dashboard' %}">Analytics Dashboard</a>
+                {% endif %}
             </div>
         </div>
     </nav>
